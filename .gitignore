@@ -11,6 +11,9 @@ data
 # Tmux plugins
 config/tmux/plugins*
 
+# Lazy lock
+config/nvim/lazy-lock.json
+
 # zsh completion dump
 config/zsh/.zcompdump*
 
