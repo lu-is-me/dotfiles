@@ -1,75 +1,77 @@
-# Shared by bash and zsh: ROS ships a setup file per shell, so pick the matching one.
-
+# Shared by bash and zsh. Usage: go_ros [distro]
 go_ros() {
-  local shell_ext distro_input setup
+  local sh d="${1:-$ROS_DISTRO}" found="" n=0 p underlay=""
+
   if [ -n "$ZSH_VERSION" ]; then
-    shell_ext=zsh
+    sh=zsh
+    setopt local_options null_glob
   elif [ -n "$BASH_VERSION" ]; then
-    shell_ext=bash
+    sh=bash
   else
-    echo "go_ros: unsupported shell (need bash or zsh)" >&2
+    echo "go_ros: need bash or zsh" >&2; return 1
+  fi
+
+  if [ -n "$AMENT_PREFIX_PATH" ]; then
+    echo "go_ros: ROS ($ROS_DISTRO) already sourced in this shell; open a new one to switch." >&2
     return 1
   fi
 
-  export ROS_VERSION=2
-  export ROS_PYTHON_VERSION=3
+  # Auto-detect installed distros if none given
+  if [ -z "$d" ]; then
 
-  # Check if ROS_DISTRO is set; if not, ask interactively
-  if [ -z "$ROS_DISTRO" ]; then
-    echo "ROS_DISTRO is not set."
-    echo "Please enter your ROS 2 distribution (e.g., humble, jazzy, iron):"
-    read -r distro_input
+    for p in /opt/ros/*/setup."$sh" /usr/lib64/ros-*/setup."$sh"; do
+      [ -f "$p" ] || continue
+      p=${p%/setup.*}
+      p=${p##*/}
+      p=${p#ros-}
+      case " $found " in *" $p "*) continue ;; esac # already listed (e.g. symlink)
+      found="$found $p"
+      n=$((n + 1))
+    done
 
-    # Basic validation
-    if [ -z "$distro_input" ]; then
-      echo "No ROS distribution entered. Aborting." >&2
-      return 1
-    fi
-
-    export ROS_DISTRO="$distro_input"
+    case $n in
+    0)
+      echo "go_ros: no ROS 2 installation found" >&2; return 1
+      ;;
+    1) d=${found# } ;;
+    *)
+      printf 'Installed distros:%s\nWhich one? ' "$found"
+      read -r d
+      ;;
+    esac
   fi
 
-  echo "Your ROS distribution is: $ROS_DISTRO"
-  echo "Attempting to source ROS environment..."
+  case "$d" in
+  '' | *[!a-z]*)
+    echo "go_ros: invalid distro '$d'" >&2; return 1
+    ;;
+  esac
 
-  # Try local, Fedora system, or /opt install
-  if [ -f "./install/setup.$shell_ext" ]; then
-    echo "🧩 Found local workspace → sourcing ./install/setup.$shell_ext"
-    . "./install/setup.$shell_ext"
-  elif [ -f "/etc/fedora-release" ]; then
-    setup="/usr/lib64/ros-${ROS_DISTRO}/setup.$shell_ext"
-    echo "🐧 Detected Fedora system → sourcing ROS 2 from /usr/lib64"
-    if [ -f "$setup" ]; then
-      . "$setup"
-    else
-      echo "⚠️  Could not find: $setup" >&2
-      return 1
-    fi
-  elif [ -f "/opt/ros/${ROS_DISTRO}/setup.$shell_ext" ]; then
-    echo "📦 Sourcing /opt/ros/${ROS_DISTRO}/setup.$shell_ext"
-    . "/opt/ros/${ROS_DISTRO}/setup.$shell_ext"
-  else
-    echo "❌ Could not find any ROS 2 setup file for '${ROS_DISTRO}'." >&2
-    echo "Please make sure ROS 2 is installed or sourced correctly." >&2
-    return 1
+  # Underlay: first match wins
+  for p in "/opt/ros/$d" "/usr/lib64/ros-$d"; do
+    [ -f "$p/setup.$sh" ] && {
+      underlay=$p; break
+    }
+  done
+  [ -n "$underlay" ] || {
+    echo "go_ros: no setup.$sh for '$d'" >&2; return 1
+  }
+
+  . "$underlay/setup.$sh"
+  echo "📦 $d from $underlay"
+
+  # Optional overlay from the current directory
+  if [ -f "./install/local_setup.$sh" ]; then
+    . "./install/local_setup.$sh"
+    echo "🧩 overlay: $PWD/install"
   fi
 
-  # Setup Python argcomplete (if available); --shell emits zsh-native code under zsh
-  if command -v register-python-argcomplete >/dev/null 2>&1; then
-    eval "$(register-python-argcomplete --shell "$shell_ext" ros2)"
-    eval "$(register-python-argcomplete --shell "$shell_ext" colcon)"
-  else
-    echo "⚠️  'register-python-argcomplete' not found; skipping autocompletion setup." >&2
+  # colcon completion only if ros2's own hook didn't cover it
+  if command -v register-python-argcomplete >/dev/null 2>&1 && command -v colcon >/dev/null 2>&1; then
+    eval "$(register-python-argcomplete --shell "$sh" colcon)"
   fi
 
-  python3 - <<'EOF'
-import platform, os
-print()
-print(f"System: {platform.system()} {platform.release()}")
-print(f"Python: {platform.python_implementation()} {platform.python_version()}")
-print(f"   RMW: {os.environ.get('RMW_IMPLEMENTATION', '?')}")
-print(f"   ROS: {os.environ.get('ROS_DISTRO', 'distro?')}")
-print(f"🤖 Welcome to ROS on {platform.node()}")
-print()
-EOF
+  printf '\n%s | %s | RMW: %s | ROS: %s\n🤖 Welcome to ROS on %s\n\n' \
+    "$(uname -sr)" "$(python3 -V 2>&1)" "${RMW_IMPLEMENTATION:-default}" \
+    "$ROS_DISTRO" "$(hostname)"
 }

@@ -1,3 +1,21 @@
+-- ── Global rules (first, so specific rules below can override them) ──────────
+hl.window_rule({
+	match = { class = ".*" },
+	suppress_event = "maximize",
+})
+
+hl.window_rule({
+	match = {
+		class = "^$",
+		title = "^$",
+		xwayland = true,
+		float = true,
+		fullscreen = false,
+		pin = false,
+	},
+	no_focus = true,
+})
+
 -- ── Tags ──────────────────────────────────────────────────────────────────────
 hl.window_rule({
 	match = { tag = "floating-window" },
@@ -8,35 +26,50 @@ hl.window_rule({
 
 hl.window_rule({
 	match = {
-		class = "(btop|blueberry.py|wlctl|bluetui|Wiremix|org.gnome.NautilusPreviewer|com.gabm.satty|Omarchy|About|TUI.float)",
+		class = "^(btop|blueberry\\.py|wlctl|bluetui|Wiremix|org\\.gnome\\.NautilusPreviewer|com\\.gabm\\.satty|Omarchy|About|TUI\\.float)$",
 	},
 	tag = "+floating-window",
 })
 
 hl.window_rule({
 	match = {
-		class = "(xdg-desktop-portal-gtk|sublime_text|DesktopEditors|org.gnome.Nautilus)",
+		class = "^(xdg-desktop-portal-gtk|sublime_text|DesktopEditors|org\\.gnome\\.Nautilus)$",
 		title = "^(Open.*Files?|Open Folder|Save.*Files?|Save.*As|Save|All Files)",
 	},
 	tag = "+floating-window",
 })
 
 -- ── Focus behavior ─────────────────────────────────────────────────────────────
+-- Only affects X11 rofi; rofi-wayland is a layer surface and ignores window rules.
 hl.window_rule({
-	match = { class = "^(Rofi)" },
+	match = { class = "^(Rofi)$" },
 	stay_focused = true,
 	focus_on_activate = true,
 })
 
 -- ── Workspace assignments ──────────────────────────────────────────────────────
 hl.window_rule({
-	match = { class = "^(org.mozilla.firefox)$" },
+	match = { class = "^(firefox|org\\.mozilla\\.firefox)$" },
 	workspace = "1",
 })
 
 hl.window_rule({
-	match = { class = "^(thunar|org.kde.dolphin|org.gnome.Nautilus)$" },
-	workspace = "4",
+	match = { class = "(?i)^(thunar|org\\.kde\\.dolphin|org\\.gnome\\.Nautilus)$" },
+	workspace = "5",
+})
+
+-- Office suites
+hl.window_rule({
+	match = { class = "(?i)^(libreoffice.*|soffice|onlyoffice.*|desktopeditors|wps|et|wpp)$" },
+	workspace = "6",
+})
+
+-- PDF / document viewers & annotation
+hl.window_rule({
+	match = {
+		class = "(?i)^(org\\.pwmt\\.zathura|zathura|org\\.kde\\.okular|org\\.gnome\\.(evince|papers)|com\\.github\\.xournalpp\\.xournalpp)$",
+	},
+	workspace = "6",
 })
 
 hl.window_rule({
@@ -45,7 +78,7 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	match = { class = "^(org.gnome.Evolution|outlook-for-linux)$" },
+	match = { class = "^(org\\.gnome\\.Evolution|outlook-for-linux)$" },
 	workspace = "8",
 })
 
@@ -68,6 +101,8 @@ hl.window_rule({
 	center = true,
 })
 
+-- Spotify sets its class after mapping, so this rule usually misses it.
+-- Launch it as: exec [workspace 10 silent] spotify
 hl.window_rule({
 	match = { class = "(?i)^.*(spotify|tidal|signal).*$" },
 	workspace = "10",
@@ -92,11 +127,13 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	match = { class = "^(org.kde.kcalc|org.gnome.Calculator)$" },
+	match = { class = "^(org\\.kde\\.kcalc|org\\.gnome\\.Calculator)$" },
 	float = true,
 	center = true,
 })
 
+-- Matches all Nextcloud windows, incl. settings. To only trap focus on the
+-- login popup, add a title match (check it with `hyprctl clients`).
 hl.window_rule({
 	match = { class = "(?i)^.*nextcloud.*$" },
 	float = true,
@@ -111,13 +148,14 @@ hl.window_rule({
 	center = true,
 })
 
+-- bluetui is handled by the floating-window tag
 hl.window_rule({
-	match = { class = "^(blueman-manager|bluetui)$" },
+	match = { class = "^(blueman-manager)$" },
 	float = true,
 	center = true,
 })
 
--- ── impala (override tag size since it needs different dimensions) ─────────────
+-- ── impala (not tagged; own size) ────────────────────────────────────────────
 hl.window_rule({
 	match = { class = "(?i)^(impala)$" },
 	float = true,
@@ -136,7 +174,7 @@ hl.window_rule({
 	float = true,
 })
 
--- ── FreeCAD ───────────────────────────────────────────────────────────────────
+-- ── FreeCAD (after the global rule, so activatefocus suppression sticks) ─────
 hl.window_rule({
 	match = { class = "^(FreeCAD)$" },
 	suppress_event = "maximize activatefocus",
@@ -156,35 +194,3 @@ hl.window_rule({
 	float = true,
 	move = "20 monitor_h-120",
 })
-
--- ── Global rules ──────────────────────────────────────────────────────────────
-hl.window_rule({
-	match = { class = ".*" },
-	suppress_event = "maximize",
-})
-
-hl.window_rule({
-	match = {
-		class = "^$",
-		title = "^$",
-		xwayland = true,
-		float = true,
-		fullscreen = false,
-		pin = false,
-	},
-	no_focus = true,
-})
-
--- hl.window_rule({
--- 	name = "xwayland-video-bridge-fixes",
--- 	match = {
--- 		class = "xwaylandvideobridge",
--- 	},
---
--- 	no_initial_focus = true,
--- 	no_focus = true,
--- 	no_anim = true,
--- 	no_blur = true,
--- 	max_size = { 1, 1 },
--- 	opacity = 0.0,
--- })

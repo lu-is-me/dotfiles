@@ -29,3 +29,4 @@ config/hypr/dms/input.lua
 config/hypr/dms/layout.lua
 config/kitty/dank-*.conf
 config/alacritty/dank-theme.toml
+*.add.spl

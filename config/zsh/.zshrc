@@ -101,3 +101,10 @@ source "$ZDOTDIR/keybinds.zsh"  # after fzf --zsh so my binds win
 # Shell-agnostic helper functions, shared with bash
 for f in "$XDG_CONFIG_HOME"/shell/functions/*.sh(N); do source "$f"; done
 unset f
+
+
+# Sepearate tmux for running distrobox containers
+if [[ -n $CONTAINER_ID ]]; then
+  export TMUX_TMPDIR="/tmp/tmux-$CONTAINER_ID"
+  mkdir -p "$TMUX_TMPDIR"
+fi

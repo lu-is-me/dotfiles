@@ -21,18 +21,30 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
   end,
 })
 
--- Projekt-Woerterbuch: `zg` legt neue Woerter unter <git-root>/spell/de.utf-8.add ab,
--- damit Fachbegriffe (ROS, Odometrie, ...) im Repo versioniert werden.
+-- Woerterbuch fuer `zg`: global, oder pro Repo falls <git-root>/spell/de.utf-8.add
+-- existiert (siehe config/spellfile.lua). Legt keine Ordner an.
+local spellfile = require("config.spellfile")
+
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("project_spellfile", { clear = true }),
   pattern = { "typst", "markdown", "text", "plaintex", "tex" },
   callback = function(event)
-    local root = vim.fs.root(event.buf, ".git")
-    if not root then
-      return
-    end
-    local dir = root .. "/spell"
-    vim.fn.mkdir(dir, "p")
-    vim.opt_local.spellfile = dir .. "/de.utf-8.add"
+    vim.bo[event.buf].spellfile = table.concat(spellfile.files_for(event.buf), ",")
   end,
 })
+
+-- Opt-in: Projekt-Woerterbuch im aktuellen Repo anlegen und aktivieren.
+vim.api.nvim_create_user_command("SpellProject", function()
+  local root = vim.fs.root(0, ".git")
+  if not root then
+    vim.notify("SpellProject: kein Git-Repo", vim.log.levels.WARN)
+    return
+  end
+  local path = spellfile.project(root)
+  if vim.fn.mkdir(vim.fs.dirname(path), "p") == 0 or vim.fn.writefile({}, path, "a") ~= 0 then
+    vim.notify("SpellProject: konnte " .. path .. " nicht anlegen", vim.log.levels.ERROR)
+    return
+  end
+  vim.bo.spellfile = table.concat(spellfile.files_for(0), ",")
+  vim.notify("Projekt-Woerterbuch: " .. path .. " (zg = Projekt, 2zg = global)")
+end, { desc = "Create and use <git-root>/spell/de.utf-8.add" })

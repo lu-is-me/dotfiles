@@ -48,7 +48,7 @@ hl.bind(mainMod .. " + V", dms_ipc("clipboard toggle"))
 -- Screenshots
 hl.bind("Print", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/screenshot-cmd"))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/screenshot-cmd window"))
-hl.bind("CTRL + Print", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/screenshot-cmd monitor"))
+hl.bind("CTRL + Print", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/screenshot-cmd output"))
 
 -- Locking and session management
 hl.bind(mainMod .. " + SHIFT + Escape", dms_ipc("powermenu toggle"))
